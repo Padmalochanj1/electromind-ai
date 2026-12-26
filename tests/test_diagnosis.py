@@ -44,3 +44,18 @@ def test_undervoltage_detected():
 def test_spike_flagged_with_small_window():
     df = pd.DataFrame({"a": [10, 10.1] * 30 + [500]})
     assert analyze_timeseries(df, "a", 5)["flagged_count"] == 1
+
+def test_health_table():
+    from src.health import assess_table, COLUMNS
+    rows = [["ok", 100, 415, 415, 415, 415, 80, 81, 80, 60, 55, 1.0, 500, 40],
+            ["bad", 100, 415, 415, 415, 415, 0, 120, 119, 60, 55, 1.0, 2, 40],
+            ["blank", 100, 415] + [None] * 11]
+    out = assess_table(pd.DataFrame(rows, columns=COLUMNS)).set_index("asset_tag")["condition"]
+    assert out.to_dict() == {"ok": "Healthy", "bad": "Critical", "blank": "Insufficient data"}
+
+def test_duval_and_insulation():
+    from src.tests_electrical import duval1, insulation
+    cases = [(99, 1, 0), (90, 10, 0), (60, 40, 0), (20, 80, 0), (80, 5, 15), (30, 30, 40), (50, 42, 8)]
+    assert [duval1(*c) for c in cases] == ["PD", "T1", "T2", "T3", "D1", "D2", "DT"]
+    assert insulation(2, 40, 5)["problems"]
+    assert not insulation(500, 40, 5, 1500)["problems"]
